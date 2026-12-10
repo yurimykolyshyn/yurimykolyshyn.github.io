@@ -48,6 +48,8 @@ body:has(.scene.off) { background: radial-gradient(120% 80% at 70% 20%, #1a0b1f,
 .btn.primary { background: var(--cyan); color: #02080b; border-color: var(--cyan); box-shadow: 0 0 24px rgba(5,217,232,0.5) }
 .btn.primary:hover { background: #7ff4fc }
 .btn.ghost { border-color: rgba(230, 244, 251, 0.35); background: rgba(0,0,0,0.3) }
+.btn.cv { border-color: var(--pink); background: rgba(255, 42, 109, 0.16); box-shadow: 0 0 18px rgba(255, 42, 109, 0.35) }
+.btn.cv:hover { background: rgba(255, 42, 109, 0.32) }
 .btn:disabled { opacity: 0.35; cursor: wait }
 
 /* ---------- boot ---------- */

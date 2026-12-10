@@ -7,6 +7,7 @@ A 3D neon-noir game-style landing page / interactive CV, in English and Ukrainia
 - Three.js city, rain, traffic and a point-cloud hologram built from the photo
 - React Bits components: DecryptedText, GlitchText, CountUp, FaultyTerminal, LetterGlitch, ScrambledText, ClickSpark
 - Scroll (or ↑ / ↓) to fly between stops; EN / УКР switch in the HUD
+- CV as PDF: [English](cv/Yuri_Mykolyshyn_CV_EN.pdf) · [Українською](cv/Yuri_Mykolyshyn_CV_UA.pdf)
 
 ## Build
 

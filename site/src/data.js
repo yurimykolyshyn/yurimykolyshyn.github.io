@@ -6,6 +6,11 @@ const shared = {
   phoneHref: '+380503709900',
   linkedin: 'linkedin.com/in/djmiki',
   linkedinUrl: 'https://www.linkedin.com/in/djmiki',
+  // absolute, so the links also work outside GitHub Pages (e.g. the claude.ai copy)
+  cv: {
+    en: 'https://yurimykolyshyn.github.io/cv/Yuri_Mykolyshyn_CV_EN.pdf',
+    uk: 'https://yurimykolyshyn.github.io/cv/Yuri_Mykolyshyn_CV_UA.pdf',
+  },
 }
 
 // Per-mission facts that don't change with language.
@@ -165,6 +170,7 @@ const en = {
     contactKicker: 'Continue?', contactTitle: 'Next mission?',
     lead: 'Looking for someone to scout, test and scale the technology your business needs next? Send a signal.',
     copyEmail: 'Copy email', copyPhone: 'Copy phone', copied: 'Copied',
+    cv: 'Download CV · PDF', cvAlt: 'Українською · PDF',
     bio: { base: 'Base', phone: 'Phone', education: 'Education', languages: 'Languages', honours: 'Honours' },
     footer: '© 2026 Yuri Mykolyshyn · Kyiv · Built with Three.js & React Bits',
   },
@@ -311,6 +317,7 @@ const uk = {
     contactKicker: 'Продовжити?', contactTitle: 'Наступна місія?',
     lead: 'Шукаєте людину, яка знайде, протестує й масштабує технології, потрібні вашому бізнесу? Надішліть сигнал.',
     copyEmail: 'Копіювати email', copyPhone: 'Копіювати телефон', copied: 'Скопійовано',
+    cv: 'Завантажити резюме · PDF', cvAlt: 'In English · PDF',
     bio: { base: 'База', phone: 'Телефон', education: 'Освіта', languages: 'Мови', honours: 'Відзнаки' },
     footer: '© 2026 Юрій Миколишин · Київ · Зроблено на Three.js і React Bits',
   },
