@@ -42,7 +42,6 @@ const ICON = {
   sound: 'M4 9v6h4l5 4V5L8 9H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12',
   mute: 'M4 9v6h4l5 4V5L8 9H4zM17 9l5 6M22 9l-5 6',
   mail: 'M3 6h18v12H3zM3 6l9 7 9-7',
-  phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
   in: 'M5 9v10M5 5v.01M10 19v-6a3 3 0 0 1 6 0v6M10 10v9',
   copy: 'M9 9h10v10H9zM5 15V5h10',
   doc: 'M6 3h8l4 4v14H6zM14 3v4h4M12 10v7M9 14l3 3 3-3',
@@ -547,15 +546,12 @@ export default function App() {
               <div className="links">
                 <a className="btn primary" href={`mailto:${profile.email}`}><Icon n="mail" s={18} /> {profile.email}</a>
                 <button className="btn ghost" onClick={() => copy('email', profile.email)}><Icon n="copy" s={18} /> {copied === 'email' ? ui.copied : ui.copyEmail}</button>
-                <a className="btn ghost" href={`tel:${profile.phoneHref}`}><Icon n="phone" s={18} /> {profile.phone}</a>
-                <button className="btn ghost" onClick={() => copy('phone', profile.phone)}><Icon n="copy" s={18} /> {copied === 'phone' ? ui.copied : ui.copyPhone}</button>
                 <a className="btn ghost" href={profile.linkedinUrl} target="_blank" rel="noopener noreferrer"><Icon n="in" s={18} /> {profile.linkedin}</a>
                 <a className="btn cv" href={profile.cv[lang]} target="_blank" rel="noopener"><Icon n="doc" s={18} /> {ui.cv}</a>
                 <a className="btn ghost" href={profile.cv[lang === 'uk' ? 'en' : 'uk']} target="_blank" rel="noopener" lang={lang === 'uk' ? 'en' : 'uk'}><Icon n="doc" s={18} /> {ui.cvAlt}</a>
               </div>
               <dl className="bio">
                 <div><dt>{ui.bio.base}</dt><dd>{profile.city}</dd></div>
-                <div><dt>{ui.bio.phone}</dt><dd>{profile.phone}</dd></div>
                 <div><dt>{ui.bio.education}</dt><dd>{C.education.degree} — {C.education.school}, {C.education.years}</dd></div>
                 <div><dt>{ui.bio.languages}</dt><dd>{C.education.languages}</dd></div>
                 <div><dt>{ui.bio.honours}</dt><dd>{C.education.honours}</dd></div>

@@ -2,8 +2,6 @@
 
 const shared = {
   email: 'yuri.mykolyshyn@gmail.com',
-  phone: '+38 050 370 9900',
-  phoneHref: '+380503709900',
   linkedin: 'linkedin.com/in/djmiki',
   linkedinUrl: 'https://www.linkedin.com/in/djmiki',
   // absolute, so the links also work outside GitHub Pages (e.g. the claude.ai copy)
@@ -169,9 +167,9 @@ const en = {
     radarKicker: 'Technology domains in range', radarTitle: 'Scout radar',
     contactKicker: 'Continue?', contactTitle: 'Next mission?',
     lead: 'Looking for someone to scout, test and scale the technology your business needs next? Send a signal.',
-    copyEmail: 'Copy email', copyPhone: 'Copy phone', copied: 'Copied',
+    copyEmail: 'Copy email', copied: 'Copied',
     cv: 'Download CV · PDF', cvAlt: 'Українською · PDF',
-    bio: { base: 'Base', phone: 'Phone', education: 'Education', languages: 'Languages', honours: 'Honours' },
+    bio: { base: 'Base', education: 'Education', languages: 'Languages', honours: 'Honours' },
     footer: '© 2026 Yuri Mykolyshyn · Kyiv · Built with Three.js & React Bits',
   },
 }
@@ -316,9 +314,9 @@ const uk = {
     radarKicker: 'Технологічні домени в зоні', radarTitle: 'Радар скаута',
     contactKicker: 'Продовжити?', contactTitle: 'Наступна місія?',
     lead: 'Шукаєте людину, яка знайде, протестує й масштабує технології, потрібні вашому бізнесу? Надішліть сигнал.',
-    copyEmail: 'Копіювати email', copyPhone: 'Копіювати телефон', copied: 'Скопійовано',
+    copyEmail: 'Копіювати email', copied: 'Скопійовано',
     cv: 'Завантажити резюме · PDF', cvAlt: 'In English · PDF',
-    bio: { base: 'База', phone: 'Телефон', education: 'Освіта', languages: 'Мови', honours: 'Відзнаки' },
+    bio: { base: 'База', education: 'Освіта', languages: 'Мови', honours: 'Відзнаки' },
     footer: '© 2026 Юрій Миколишин · Київ · Зроблено на Three.js і React Bits',
   },
 }
