@@ -14,7 +14,7 @@ const shared = {
 // Per-mission facts that don't change with language.
 const missionBase = [
   { level: 1, company: 'Novacenter', short: 'Novacenter', sign: 'NOVACENTER', cyr: 'ЛЬВІВ', lat: 'LVIV', color: '#ffb000' },
-  { level: 2, company: 'Intel Corporation', short: 'Intel', sign: 'INTEL', cyr: 'ІНТЕЛ', lat: 'SILICON', color: '#05d9e8' },
+  { level: 2, company: 'Intel Corporation', short: 'Intel', sign: 'INTEL', cyr: 'ІНТЕЛ', lat: 'CHIPS', color: '#05d9e8' },
   { level: 3, company: 'Hideez Group Inc.', short: 'Hideez', sign: 'HIDEEZ', cyr: 'КІБЕР', lat: 'CYBER', color: '#ff2a6d' },
   { level: 4, company: 'CloudMade', short: 'CloudMade', sign: 'CLOUDMADE', cyr: 'АВТО', lat: 'AUTO', color: '#9d6bff' },
   { level: 5, company: 'MHP SE', short: 'MHP', sign: 'MHP', cyr: 'АГРО', lat: 'AGRI-FOOD', color: '#39ff9f', current: true },
