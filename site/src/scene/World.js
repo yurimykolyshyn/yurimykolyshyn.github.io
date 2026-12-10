@@ -26,8 +26,9 @@ const CYR_WORDS = ['КАВА', 'НЕОН', 'ГОТЕЛЬ', 'БАР', 'ДАНІ',
 const NEON = ['#05d9e8', '#ff2a6d', '#ffb000', '#9d6bff', '#39ff9f', '#ff5e1a']
 
 export class World {
-  constructor(canvas, { photo, stations, mobile = false, reduced = false }) {
+  constructor(canvas, { photo, stations, lang = 'en', mobile = false, reduced = false }) {
     this.canvas = canvas
+    this.lang = lang
     this.photo = photo
     this.stationsData = stations
     this.mobile = mobile
@@ -341,7 +342,9 @@ export class World {
     g.fillStyle = '#ffffff'; g.shadowBlur = 40
     g.fillText(text, w / 2, h * 0.43)
     g.shadowBlur = 0; g.fillStyle = '#ffffff'; g.fillText(text, w / 2, h * 0.43)
-    g.font = '600 56px "Exo 2", sans-serif'
+    let subSize = 56
+    g.font = `600 ${subSize}px "Exo 2", sans-serif`
+    while (g.measureText(sub).width > w - 140 && subSize > 30) { subSize -= 4; g.font = `600 ${subSize}px "Exo 2", sans-serif` }
     g.fillStyle = color; g.shadowBlur = 18
     g.fillText(sub, w / 2, h * 0.8)
     const t = new THREE.CanvasTexture(c)
@@ -368,11 +371,24 @@ export class World {
     return { t, aspect: c.width / c.height }
   }
 
+  // redraw the language line on the stop signs
+  setLang(lang) {
+    if (lang === this.lang) return
+    this.lang = lang
+    for (const sg of this.signs) {
+      if (!sg.station) continue
+      const old = sg.mat.map
+      sg.mat.map = this.signTexture(sg.station.sign, sg.station.label[lang], sg.station.color)
+      sg.mat.needsUpdate = true
+      old.dispose()
+    }
+  }
+
   buildSigns() {
     // one big sign per stop
     this.stations.forEach((s, i) => {
       if (i === 0) return // the hologram is the first stop's sign
-      const tex = this.signTexture(s.sign, s.sub ? `${s.cyr} · ${s.sub}` : s.cyr, s.color)
+      const tex = this.signTexture(s.sign, s.label[this.lang], s.color)
       const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(34, 13.3), mat)
       mesh.position.copy(s.look)
@@ -387,7 +403,7 @@ export class World {
       const pylon = new THREE.Mesh(new THREE.BoxGeometry(1.2, s.look.y, 1.2), new THREE.MeshBasicMaterial({ color: '#05080b' }))
       pylon.position.set(s.look.x, s.look.y / 2 - 6, s.look.z)
       this.scene.add(back, mesh, pylon)
-      this.signs.push({ mesh, mat, base: 1.6, seed: rand() * 100 })
+      this.signs.push({ mesh, mat, base: 1.6, seed: rand() * 100, station: s })
     })
     // decorative vertical Cyrillic signs along the route
     const cache = {}

@@ -239,9 +239,11 @@ export default function App() {
     return () => window.removeEventListener('hashchange', hc)
   }, [])
 
+  useEffect(() => { worldRef.current?.setLang(lang) }, [lang])
+
   // boot the world
   useEffect(() => {
-    const w = new World(canvasRef.current, { photo: holo, stations, mobile: isMobile(), reduced: reducedMotion() })
+    const w = new World(canvasRef.current, { photo: holo, stations, lang, mobile: isMobile(), reduced: reducedMotion() })
     worldRef.current = w
     if (import.meta.env.DEV) window.__w = w
     w.onFrame = fr => { frameRef.current = fr }

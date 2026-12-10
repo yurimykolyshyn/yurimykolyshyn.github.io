@@ -13,11 +13,11 @@ const shared = {
 
 // Per-mission facts that don't change with language.
 const missionBase = [
-  { level: 1, company: 'Novacenter', short: 'Novacenter', sign: 'NOVACENTER', cyr: 'ЛЬВІВ', color: '#ffb000' },
-  { level: 2, company: 'Intel Corporation', short: 'Intel', sign: 'INTEL', cyr: 'ІНТЕЛ', color: '#05d9e8' },
-  { level: 3, company: 'Hideez Group Inc.', short: 'Hideez', sign: 'HIDEEZ', cyr: 'КІБЕР', color: '#ff2a6d' },
-  { level: 4, company: 'CloudMade', short: 'CloudMade', sign: 'CLOUDMADE', cyr: 'АВТО', color: '#9d6bff' },
-  { level: 5, company: 'MHP SE', short: 'MHP', sign: 'MHP', cyr: 'АГРО', color: '#39ff9f', current: true },
+  { level: 1, company: 'Novacenter', short: 'Novacenter', sign: 'NOVACENTER', cyr: 'ЛЬВІВ', lat: 'LVIV', color: '#ffb000' },
+  { level: 2, company: 'Intel Corporation', short: 'Intel', sign: 'INTEL', cyr: 'ІНТЕЛ', lat: 'SILICON', color: '#05d9e8' },
+  { level: 3, company: 'Hideez Group Inc.', short: 'Hideez', sign: 'HIDEEZ', cyr: 'КІБЕР', lat: 'CYBER', color: '#ff2a6d' },
+  { level: 4, company: 'CloudMade', short: 'CloudMade', sign: 'CLOUDMADE', cyr: 'АВТО', lat: 'AUTO', color: '#9d6bff' },
+  { level: 5, company: 'MHP SE', short: 'MHP', sign: 'MHP', cyr: 'АГРО', lat: 'AGRI-FOOD', color: '#39ff9f', current: true },
 ]
 const perkIcons = ['scan', 'rocket', 'pipe', 'link', 'scale', 'net', 'cube', 'eye', 'team', 'mic', 'map', 'hand']
 const statNums = [30, 300, 3, 12, 20, 4]
@@ -340,16 +340,20 @@ const build = (L) => {
 export const content = { en: build(en), uk: build(uk) }
 export const LANGS = [['en', 'EN'], ['uk', 'УКР']]
 
-// Scene stops, one per page section, in scroll order. Signs are bilingual on purpose.
+// Scene stops, one per page section, in scroll order. The big word on each sign stays English;
+// the line under it (label) follows the page language.
 export const stations = [
-  { id: 'start', sign: 'SCOUT', cyr: 'КИЇВ 2049', color: '#05d9e8', side: 'left' },
-  { id: 'stats', sign: '20+ YRS', cyr: 'ДОСВІД', color: '#ff2a6d', side: 'right' },
-  { id: 'perks', sign: 'PERKS', cyr: 'НАВИЧКИ', color: '#ffb000', side: 'left' },
+  { id: 'start', sign: 'SCOUT', label: { en: 'KYIV 2049', uk: 'КИЇВ 2049' }, color: '#05d9e8', side: 'left' },
+  { id: 'stats', sign: '20+ YRS', label: { en: 'EXPERIENCE', uk: 'ДОСВІД' }, color: '#ff2a6d', side: 'right' },
+  { id: 'perks', sign: 'PERKS', label: { en: 'SKILLS', uk: 'НАВИЧКИ' }, color: '#ffb000', side: 'left' },
   ...missionBase.map((m, i) => ({
-    id: `level-${m.level}`, sign: m.sign, cyr: m.cyr, color: m.color, side: i % 2 ? 'left' : 'right',
-    sub: en.missions[i].period.replace(' · 12 yrs', ''),
+    id: `level-${m.level}`, sign: m.sign, color: m.color, side: i % 2 ? 'left' : 'right',
+    label: {
+      en: `${m.lat} · ${en.missions[i].period.replace(' · 12 yrs', '')}`,
+      uk: `${m.cyr} · ${uk.missions[i].period.replace(' · 12 років', '')}`,
+    },
   })),
-  { id: 'achievements', sign: 'UNLOCKED', cyr: 'ТРОФЕЇ', color: '#ffb000', side: 'right', wide: true },
-  { id: 'radar', sign: 'RADAR', cyr: 'СКАНУВАННЯ', color: '#39ff9f', side: 'left', wide: true },
-  { id: 'contact', sign: 'NEXT MISSION?', cyr: 'НАСТУПНА МІСІЯ', color: '#ff2a6d', side: 'right' },
+  { id: 'achievements', sign: 'UNLOCKED', label: { en: 'TROPHIES', uk: 'ТРОФЕЇ' }, color: '#ffb000', side: 'right', wide: true },
+  { id: 'radar', sign: 'RADAR', label: { en: 'SCANNING', uk: 'СКАНУВАННЯ' }, color: '#39ff9f', side: 'left', wide: true },
+  { id: 'contact', sign: 'NEXT MISSION?', label: { en: 'CONTINUE?', uk: 'НАСТУПНА МІСІЯ' }, color: '#ff2a6d', side: 'right' },
 ]
