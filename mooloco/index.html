@@ -1,12 +1,42 @@
 <!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Moo Loco • Різдвяний Львів</title><style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}body{margin:0;background:#102455;color:white;font:700 16px/1.27 'Trebuchet MS',Arial,sans-serif;overflow:hidden;touch-action:none}canvas,#game{width:100%;height:100%;position:absolute;inset:0;overflow:hidden}#game{isolation:isolate}#game>*{position:absolute}canvas{z-index:-1}button{font:inherit;color:inherit;cursor:pointer;border:0;transition:transform .15s;touch-action:manipulation}button:active{transform:scale(.93)}button:focus-visible{outline:3px solid white;outline-offset:4px}button:hover{filter:brightness(1.09)}[hidden]{display:none!important}#tools{top:max(20px,env(safe-area-inset-top));right:4%;display:flex;gap:10px;z-index:4}.round,.pill{background:#0c215bc9;border:2px solid #b7ecff66;box-shadow:0 4px 0 #06144045,inset 0 2px 0 #ffffff10;display:flex;align-items:center;justify-content:center;gap:9px;border-radius:40px}.round{width:48px;height:48px}.pill{padding:0 18px;height:46px}svg{display:block}.round svg{width:23px;fill:white}#best{top:max(20px,env(safe-area-inset-top));left:4%;font-size:15px;font-weight:900}#best b{color:#ffdc69}#title,#win{width:min(53vw,80vh,820px);top:47%;left:30%;transform:translate(-50%,-50%);text-align:center;filter:drop-shadow(0 5px 16px #06113755)}.logo{width:100%;overflow:visible;filter:drop-shadow(0 6px 0 #38419e) drop-shadow(0 3px 0 #172365);fill:#fff9e6}h1,h2{font-family:'Arial Black','Trebuchet MS',Arial,sans-serif;font-weight:1000;margin:0}h1{font-size:clamp(17px,min(3.35vw,5.2vh),49px);letter-spacing:-.04em;color:#ffdf78;text-transform:uppercase;text-shadow:0 4px #a54436,0 6px #192650;transform:rotate(-3deg);margin:2% 0 6%}p{margin:12px auto;font-size:clamp(15px,1.35vw,22px);text-shadow:0 2px 5px #061642,0 0 15px #07143b;line-height:1.42}.primary{display:inline-flex;align-items:center;justify-content:center;gap:14px;font-family:'Arial Black',Arial,sans-serif;font-weight:1000;font-size:clamp(19px,2vw,28px);padding:.64em 2em;color:white;border-radius:80px;background:linear-gradient(#ff5963,#ef1f45);border:3px solid #fff2d2;box-shadow:0 6px #ac153b,0 11px 18px #0a21495e,inset 0 3px #ffffff4d;text-transform:uppercase;letter-spacing:.03em;margin:10px 0}.primary svg{width:1em;fill:#fff8db}#tips{bottom:max(4%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:25px;padding:12px 20px;background:#0d2357de;border:1px solid #d8faff55;border-radius:22px;white-space:nowrap;font-size:14px}kbd{font:900 17px Arial;display:inline-grid;place-items:center;color:#1c3378;background:#edfaff;border-radius:7px;box-shadow:0 3px #96bcec;width:30px;height:28px;margin-right:4px}.touch{display:none}#hud{left:3%;top:max(20px,env(safe-area-inset-top));display:flex;gap:10px;align-items:center}.hearts{color:#ff4960;text-shadow:0 2px #99072e;-webkit-text-stroke:1px #ffe0e4;font-size:25px;letter-spacing:2px}#progress{width:min(36%,480px);top:max(19px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;font-size:15px;text-shadow:0 2px 5px #13215a}#line{margin-top:8px;height:13px;background:#172965;border:2px solid #fff9e4;border-radius:30px;overflow:hidden}#bar{height:100%;background:linear-gradient(90deg,#13e5d8,#ffec66);border-radius:20px}#modal{left:50%;top:50%;transform:translate(-50%,-50%);background:linear-gradient(#1d3d82,#112158);padding:32px;border:2px solid #bbeeff9c;border-radius:32px;width:min(90%,450px);text-align:center;box-shadow:0 0 0 200vmax #07174088;z-index:5}h2{font-size:clamp(26px,4vw,45px);letter-spacing:-.03em}.link{display:block;margin:14px auto 0;background:none;padding:9px;color:#c8ebff}.hint{display:block;font-size:14px;color:#c8eaff}#win{left:50%;top:22%;width:min(78vw,77vh,660px);z-index:2}#win h2{color:#ffe183;text-shadow:0 3px #9a432d,0 5px #0c2662;margin:8px 0}#win .logo path{transform-box:fill-box;transform-origin:center;animation:pop .69s cubic-bezier(.2,.9,.3,1.5) both}#result{bottom:4%;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}#result p{background:#091b50bc;border-radius:25px;padding:6px 18px;margin:0 auto 6px;width:fit-content}#notice{top:20%;left:50%;transform:translateX(-50%);background:#102466d9;border-radius:20px;padding:8px 18px;text-align:center;white-space:nowrap;pointer-events:none}#mobile{bottom:3%;width:100%;justify-content:space-between;padding:0 5%;pointer-events:none}#mobile button{pointer-events:auto;font-size:24px}#mobile span{display:flex;gap:8px}@keyframes pop{from{opacity:0;transform:translateY(130%) scale(.05) rotate(-18deg)}to{opacity:1;transform:none}}
-@media(pointer:coarse){.keys{display:none!important}.touch{display:flex}}@media(max-aspect-ratio:9/10){#title{left:50%;top:26%;width:85%}h1{font-size:5.6vw;margin-bottom:3%}#title p{font-size:14px;margin:8px auto}#title .primary{position:fixed;top:calc(59vh + 42%);transform:translateX(-50%);left:50%;margin:0}#tips{font-size:12px;gap:9px;padding:9px 12px;bottom:2%}#tips kbd{width:19px;height:21px;font-size:13px}#progress{top:80px;width:66%}#hud{gap:5px}.pill{padding:0 11px;height:42px}.hearts{font-size:20px}.round{width:42px;height:42px}#win{width:86%;top:21%}#result .primary{font-size:17px}#result{bottom:6%}#notice{top:24%}}@media(max-height:540px){#tips{display:none}#title{top:56%;width:49%}#title p{font-size:13px;margin:6px}#title h1{margin-bottom:3%}.primary{font-size:16px;padding:9px 24px}.round,.pill{height:37px;font-size:14px}.round{width:37px}#tools,#hud,#best,#progress{top:10px}#progress{width:31%}#win h2{font-size:21px}#win{width:55vh;top:18%}#result{bottom:2%}#result p{font-size:12px;margin:0 auto}#modal{padding:16px}}
-@media(max-aspect-ratio:9/10){#title{filter:none}#title .primary{top:calc(54vh + 50%)}#title p{color:#fff}#hud{font-size:14px}}@media(max-height:540px){#progress{left:54%}}#tour{left:50%;transform:translateX(-50%);top:max(20px,env(safe-area-inset-top));z-index:3;color:#ffe393;white-space:nowrap}#start{white-space:nowrap;padding-inline:1.5em}#level{white-space:nowrap}#progress{background:#102350b5;border-radius:18px;padding:6px 15px}#title h1{color:#ffe393}@media(max-width:610px){#tour{font-size:13px;padding:0 11px;left:55%}#best{font-size:12px;gap:4px}#progress{top:67px;width:72%;font-size:13px}#title{top:27%}}@media(max-height:540px){#tour{top:10px}#progress{top:7px;font-size:12px}}@media(max-width:355px){#best{padding:0 7px;font-size:11px}#tour{font-size:12px;left:54%}}</style><body><div id="game"><canvas id="stage"></canvas>
+@media(pointer:coarse){.keys{display:none!important}.touch{display:flex}}@media(max-aspect-ratio:9/10){#title{left:50%;top:26%;width:85%}h1{font-size:5.6vw;margin-bottom:3%}#title p{font-size:14px;margin:8px auto}#tips{font-size:12px;gap:9px;padding:9px 12px;bottom:2%}#tips kbd{width:19px;height:21px;font-size:13px}#progress{top:80px;width:66%}#hud{gap:5px}.pill{padding:0 11px;height:42px}.hearts{font-size:20px}.round{width:42px;height:42px}#win{width:86%;top:21%}#result .primary{font-size:17px}#result{bottom:6%}#notice{top:24%}}@media(max-height:540px){#tips{display:none}#title{top:56%;width:49%}#title p{font-size:13px;margin:6px}#title h1{margin-bottom:3%}.primary{font-size:16px;padding:9px 24px}.round,.pill{height:37px;font-size:14px}.round{width:37px}#tools,#hud,#best,#progress{top:10px}#progress{width:31%}#win h2{font-size:21px}#win{width:55vh;top:18%}#result{bottom:2%}#result p{font-size:12px;margin:0 auto}#modal{padding:16px}}
+@media(max-aspect-ratio:9/10){#title{filter:none}#title p{color:#fff}#hud{font-size:14px}}@media(max-height:540px){#progress{left:54%}}#tour{left:50%;transform:translateX(-50%);top:max(20px,env(safe-area-inset-top));z-index:3;color:#ffe393;white-space:nowrap}#start{white-space:nowrap;padding-inline:1.5em}#level{white-space:nowrap}#progress{background:#102350b5;border-radius:18px;padding:6px 15px}#title h1{color:#ffe393}@media(max-width:610px){#tour{font-size:13px;padding:0 11px;left:55%}#best{font-size:12px;gap:4px}#progress{top:67px;width:72%;font-size:13px}#title{top:27%}}@media(max-height:540px){#tour{top:10px}#progress{top:7px;font-size:12px}}@media(max-width:355px){#best{padding:0 7px;font-size:11px}#tour{font-size:12px;left:54%}}</style><style>
+/* Mobile browser chrome and display cutouts */
+#game{height:100dvh;bottom:auto;--top:max(12px,env(safe-area-inset-top,0px));--bottom:max(14px,env(safe-area-inset-bottom,0px));--left:max(3%,env(safe-area-inset-left,0px));--right:max(3%,env(safe-area-inset-right,0px))}
+#game #dock{display:none}
+#game #mobile{bottom:var(--bottom);padding-left:max(4%,env(safe-area-inset-left));padding-right:max(4%,env(safe-area-inset-right))}
+#game #tools{right:var(--right);top:var(--top)}
+#game #best,#game #hud{left:var(--left);top:var(--top)}
+#game #tour{top:var(--top)}
+#game.tall #title{left:50%;width:min(84%,calc(var(--viewH)*.51),510px);transform:translateX(-50%);top:calc(var(--top) + 58px + var(--gap));filter:none}
+#game.tall #title h1{font-size:clamp(17px,min(5.5vw,calc(var(--viewH)*.035)),34px);margin:3% 0 0}
+#game.tall #title p{font-size:clamp(12px,3.5vw,16px);margin:10px -6% 0}
+#game.tall #dock{display:flex;left:var(--left);right:var(--right);bottom:var(--bottom);align-items:center;flex-direction:column;gap:14px}
+#game.tall #start{margin:0;white-space:nowrap;max-width:100%;font-size:clamp(17px,min(5.1vw,calc(var(--viewH)*.032)),25px);padding:0 1.4em;height:clamp(48px,calc(var(--viewH)*.081),64px);min-width:72%;position:static;transform:none}
+#game.tall #start:active{transform:scale(.96)}
+#game.tall #tips{display:flex;position:static;transform:none;white-space:normal;text-align:center;align-items:center;justify-content:center;gap:7px;padding:7px 11px;line-height:1.25;font-size:clamp(11px,3vw,14px);max-width:100%;flex-wrap:wrap}
+#game.tall #tips kbd{width:18px;height:20px;font-size:13px}
+#game.tall #progress{top:calc(var(--top) + 55px);width:min(80%,420px);font-size:13px}
+#game.tall #notice{top:calc(var(--top) + 106px);font-size:clamp(12px,3.6vw,16px)}
+#game.tall #result{bottom:var(--bottom);max-width:96%}
+#game.tall #stats{white-space:normal;font-size:clamp(12px,3.4vw,16px);padding:6px 10px}
+#game.tall #win{top:calc(var(--top) + 56px);transform:translateX(-50%);width:min(84%,calc(var(--viewH)*.48))}
+#game.tall #win h2{font-size:clamp(19px,5.4vw,32px);margin-top:15px}
+#game.tall.short #title p,#game.tall.short #tips{display:none}
+#game.tall.short #title{width:min(76%,calc(var(--viewH)*.47));top:calc(var(--top) + 50px)}
+#game.tall.short #win{width:48%;top:var(--top)}
+#game.tall.short #win h2{font-size:18px}
+#game.tall.short #result .primary{margin:3px 0}
+@media(max-width:375px){#game.tall #best{font-size:11px;gap:3px;padding:0 6px}#game.tall #tour{font-size:12px;padding:0 9px}#game.tall #hud{gap:4px}#game.tall #hud .pill{padding:0 7px}}
+@media(orientation:landscape) and (max-height:540px){#game:not(.tall) #title{width:min(48%,calc(var(--viewH)*.95));top:57%}#game:not(.tall) #progress{top:var(--top);width:35%;font-size:11px;padding:4px}#game:not(.tall) #hud .pill{height:35px;font-size:14px;padding:0 8px}#game:not(.tall) #tour{height:36px;font-size:13px}#game:not(.tall) #result{bottom:var(--bottom)}}
+@media(orientation:landscape) and (max-height:390px){#game:not(.tall) #title p{display:none}#game:not(.tall) #start{font-size:14px;padding:9px 16px}#game:not(.tall) #title{top:57%;width:44%}}
+</style><body><div id="game"><canvas id="stage"></canvas>
 <div id="best" class="pill"><b>★</b> Рекорд <span id="record">0</span></div>
 <button id="tour" class="pill">Усі 4 траси</button><div id="tools"><button id="sound" class="round" aria-label="Звук"></button><button id="pause" class="round" aria-label="Пауза" hidden>❚❚</button></div>
 <div id="title"><div class="brand"></div><h1>Різдвяний Львів</h1><p>Збирай ріжки й оминай перешкоди!</p><button id="start" class="primary"><svg viewBox="0 0 24 24"><path d="M4 3Q4 0 7 2L22 11Q24 12 22 14L7 23Q4 24 4 21Z"/></svg>Грати у Львові</button></div>
 <div id="tips"><span class="keys"><kbd>←</kbd><kbd>→</kbd> Рух</span><span class="keys"><kbd>↑</kbd> Стрибок</span><span class="keys"><kbd>↓</kbd> Пригнутися</span><span class="touch">Свайпи ← → · Стрибок ↑ · Пригнутися ↓</span></div>
-<div id="hud" hidden><div class="pill"><span style="font-size:23px">🍦</span> <strong id="score">0</strong></div><div class="pill hearts" id="hearts"></div></div>
+<div id="dock" hidden></div><div id="hud" hidden><div class="pill"><span style="font-size:23px">🍦</span> <strong id="score">0</strong></div><div class="pill hearts" id="hearts"></div></div>
 <div id="progress" hidden><span id="level"></span><div id="line"><div id="bar"></div></div></div><div id="notice" hidden></div>
 <div id="mobile" class="touch" hidden><span><button class="round" data-m="l">←</button><button class="round" data-m="r">→</button></span><span><button class="round" data-m="d">↓</button><button class="round" data-m="u">↑</button></span></div>
 <div id="modal" hidden><h2 id="heading"></h2><p id="summary"></p><button class="primary" id="resume"></button><button class="link" id="home">До меню</button></div>
@@ -49,8 +79,8 @@ function cheer(){
 }
 $('sound').onclick=()=>{mute=!mute;if(mute&&window.speechSynthesis)speechSynthesis.cancel();unlock();soundIcon();try{localStorage.setItem('ml.silent',+mute)}catch{}if(mute&&ac)ac.suspend();else bell(880)}
 function screens(){
- for(let [id,states] of Object.entries({tour:['menu'],title:['menu'],best:['menu'],tips:['menu'],hud:['play','pause'],progress:['play','pause'],mobile:['play'],pause:['play'],modal:['pause','lost'],win:['won'],result:['won']}))$(id).hidden=!states.includes(state)
- $('notice').hidden=true;toast=0;$('record').textContent=best
+ for(let [id,states] of Object.entries({dock:['menu'],tour:['menu'],title:['menu'],best:['menu'],tips:['menu'],hud:['play','pause'],progress:['play','pause'],mobile:['play'],pause:['play'],modal:['pause','lost'],win:['won'],result:['won']}))$(id).hidden=!states.includes(state)
+ $('notice').hidden=true;toast=0;$('record').textContent=best;measureSlot();requestAnimationFrame(measureSlot)
 }
 function say(str,time=1.55){$('notice').textContent=str;$('notice').hidden=false;toast=time}
 function build(){
@@ -256,9 +286,37 @@ function sky(){
  if(v!==3)for(let i=0;i<W/6;i++){let x=rand()*W,h=4+rand()*y*.13;poly('#274280',x-9,y+1,x,y-h,x+9,y+1);if(i%2)dot(x,y-3,1.6,'#ffdba3')}
  g=old
 }
-function resize(){W=innerWidth;H=innerHeight;P=W/H<.9;dpr=min(2,devicePixelRatio||1);C.width=W*dpr;C.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0)
- horizon=H*(P?.366:.39);near=H*(P?.815:.848);road=min(W*.46,H*.61);hero=min(road*.69,H*.32);unit=road/165;sky()}
-window.addEventListener('resize',resize)
+const host=$('game'),dock=$('dock'),vv=window.visualViewport
+let slot=null,layoutFrame=0
+function measureSlot(){
+ slot=null
+ if(!P||!(state==='menu'||state==='won'))return
+ const won=state==='won',topBlock=$(won?'win':'title'),bottomBlock=won?$('result'):dock
+ const top=topBlock.getBoundingClientRect().bottom-host.getBoundingClientRect().top+6
+ const bottom=bottomBlock.getBoundingClientRect().top-host.getBoundingClientRect().top-9
+ if(bottom>top)slot={top,bottom}
+}
+function resize(){
+ W=Math.round(vv?.width||innerWidth);H=Math.round(vv?.height||innerHeight)
+ if(!H||!W)return
+ P=W<=H
+ host.style.width=W+'px';host.style.height=H+'px'
+ host.style.top=(vv?.offsetTop||0)+'px';host.style.left=(vv?.offsetLeft||0)+'px'
+ host.style.setProperty('--viewH',H+'px')
+ host.style.setProperty('--gap',Math.max(0,Math.min(38,(H-530)*.092))+'px')
+ host.classList.toggle('tall',P);host.classList.toggle('short',H<535)
+ if(P&&$('start').parentNode!==dock)dock.append($('start'),$('tips'))
+ if(!P&&$('start').parentNode!==$('title')){$('title').append($('start'));host.append($('tips'))}
+ dpr=min(2,devicePixelRatio||1);C.width=Math.round(W*dpr);C.height=Math.round(H*dpr);g.setTransform(dpr,0,0,dpr,0,0)
+ horizon=H*(P?.366:.39);near=H*(P?.805:.848);road=min(W*.46,H*.61);hero=min(road*.69,H*.32);unit=road/165;sky();measureSlot()
+}
+function scheduleLayout(){if(!layoutFrame)layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;resize()})}
+window.addEventListener('resize',scheduleLayout)
+window.addEventListener('pageshow',scheduleLayout)
+window.addEventListener('orientationchange',scheduleLayout)
+vv?.addEventListener('resize',scheduleLayout)
+vv?.addEventListener('scroll',scheduleLayout)
+document.fonts?.ready.then(scheduleLayout)
 function proj(z,x=0){let q=9/(9+z);return [W*.5+road*q*x*.638,horizon+(near-horizon)*q,q]}
 function scene(){
  g.drawImage(bg,0,0,W,H)
@@ -324,6 +382,11 @@ function drawRace(){
 }
 function drawOther(){
  let win=state==='won',x=win||P?W*.5:W*.754,y=win?H*.798:P?H*.756:H*.867,h=win?min(H*.47,W*.86):P?min(H*.39,W*.86):min(H*.74,W*.48)
+ if(P&&slot){
+   const free=slot.bottom-slot.top
+   h=min(free/(win?1.12:1.035),W*.94,H*(win?.50:.43))
+   y=slot.top+(free+h*(win?.97:.89))*.5
+ }
  if(!win){let a=g.createLinearGradient(0,0,P?0:W,P?H:0);a.addColorStop(0,'#0214495c');a.addColorStop(.35,'#101858a1');a.addColorStop(.74,'#10185800');a.addColorStop(1,'#14235933');rect(0,0,W,H,a)}
  if(win)rect(0,0,W,H,'#0a194958')
  glow(x,y-h*.46,h*.66,'#fff3c874');dot(x,y,h*.31,'#1e338b51',h*.047);dot(x,y,h*.21,'#1e338b49',h*.024)
