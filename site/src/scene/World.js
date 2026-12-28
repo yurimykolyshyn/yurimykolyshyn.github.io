@@ -3,20 +3,10 @@ import {
   EffectComposer, RenderPass, EffectPass, BloomEffect, ChromaticAberrationEffect,
   NoiseEffect, VignetteEffect, ToneMappingEffect, ToneMappingMode, BlendFunction,
 } from 'postprocessing'
-
-const GLSL_HASH = /* glsl */ `
-float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-`
-const FOG = /* glsl */ `
-uniform vec3 uFog; uniform float uFogDen; uniform vec3 uCam;
-vec3 applyFog(vec3 c, vec3 w){
-  float d = length(w - uCam);
-  float f = 1.0 - exp(-uFogDen * uFogDen * d * d);
-  // haze glows warmer near the street
-  vec3 fc = uFog * (1.0 + 0.6 * (1.0 - smoothstep(0.0, 60.0, w.y)));
-  return mix(c, fc, clamp(f, 0.0, 1.0));
-}
-`
+import { SP, adAtlas, facadeMaterial, buildSky } from './city.js'
+import { Batch } from './props.js'
+import { buildGround, lampPosts, market, crowd, steam, spinners } from './street.js'
+import { buildLandmarks, updateLandmarks } from './landmarks.js'
 
 const rand = (() => { let s = 1337; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646 })()
 const rr = (a, b) => a + (b - a) * rand()
@@ -57,21 +47,27 @@ export class World {
     const r = (this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: true,
     }))
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.mobile ? 1.25 : 1.6))
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.mobile ? 1.25 : 1.5))
     r.setSize(window.innerWidth, window.innerHeight, false)
     this.scene = new THREE.Scene()
-    this.scene.background = this.uniforms.uFog.value
+    this.batch = new Batch()
     this.camera = new THREE.PerspectiveCamera(this.mobile ? 70 : 58, window.innerWidth / window.innerHeight, 0.5, 1600)
+    this.camera.layers.enable(1) // layer 1: seen directly, skipped by the street reflection
     progress(0.1, 'renderer online')
 
+    // canvas-drawn posters and signs need the webfonts first
+    try { await Promise.all(['700 120px "Oswald"', '700 120px "Oswald"', '600 40px "Exo 2"', '600 24px "JetBrains Mono"'].map((f, i) => document.fonts.load(f, i ? 'АБВ' : 'ABC'))) } catch { /* fonts optional */ }
     this.layoutStations()
+    this.sky = buildSky(this.uniforms); this.scene.add(this.sky)
     this.buildCity(); progress(0.3, 'city grid generated')
-    this.buildGround()
+    this.buildStreet()
     this.buildRain()
     this.buildTraffic()
     this.buildSearchlights(); progress(0.45, 'atmosphere calibrated')
-    try { await Promise.all(['700 120px "Oswald"', '700 120px "Oswald"', '600 40px "Exo 2"'].map((f, i) => document.fonts.load(f, i ? 'АБВ' : 'ABC'))) } catch { /* fonts optional */ }
     this.buildSigns(); progress(0.65, 'neon signs lit')
+    this.landmarks = buildLandmarks(this.uniforms, this.stations)
+    this.landmarks.forEach(l => this.scene.add(l.root))
+    this.batch.build(this.uniforms).forEach(m => this.scene.add(m)); this.batch = null
     await this.buildHologram(); progress(0.85, 'subject hologram encoded')
     this.buildPost(); progress(1, 'ready')
 
@@ -104,147 +100,165 @@ export class World {
 
   /* ---------- buildings ---------- */
   buildCity() {
-    const spacing = 13
-    const keep = []
     const corridor = [...this.pathSamples]
     // keep the line of sight from each stop to its sign clear
     this.stations.forEach(s => {
       for (let k = 0; k <= 12; k++) corridor.push(s.pos.clone().lerp(s.look, k / 12))
     })
     const zMin = this.stations.at(-1).pos.z - 260
-    for (let x = -230; x <= 230; x += spacing) {
-      for (let z = 120; z >= zMin; z -= spacing) {
-        const cx = x + rr(-2, 2), cz = z + rr(-2, 2)
-        let dmin = Infinity
+    const keep = []
+    this.lots = [] // blocks under the route: low shops, markets, people
+    for (let xi = -14; xi <= 14; xi++) {
+      for (let zi = 7; zi * SP >= zMin; zi--) {
+        const bx = xi * SP, bz = zi * SP
+        const cx = bx + rr(-0.4, 0.4), cz = bz + rr(-0.4, 0.4)
+        let dmin = Infinity, near = corridor[0]
         for (let k = 0; k < corridor.length; k += 2) {
-          const p = corridor[k]
-          const d = (p.x - cx) ** 2 + (p.z - cz) ** 2
-          if (d < dmin) dmin = d
+          const p = corridor[k], d = (p.x - cx) ** 2 + (p.z - cz) ** 2
+          if (d < dmin) { dmin = d; near = p }
         }
         dmin = Math.sqrt(dmin)
-        if (dmin < 20) continue
-        if (Math.hypot(cx, cz + 72) < 40) continue // hologram plaza
-        if (this.stations.some(s => Math.hypot(s.look.x - cx, s.look.z - cz) < 24)) continue
-        const mega = rand() < 0.07
-        let hgt = mega ? rr(110, 230) : rr(14, 75) * (dmin < 40 ? rr(0.7, 1.6) : 1)
-        // clear space near the sign stops so buildings never block them
-        const w = rr(6, 10.5), d = rr(6, 10.5)
-        keep.push({ x: cx, z: cz, w, d, h: hgt, seed: rand() })
-        if (rand() < 0.25 && hgt > 40) keep.push({ x: cx, z: cz, w: w * 0.55, d: d * 0.55, h: hgt + rr(8, 30), seed: rand() })
+        const plaza = Math.hypot(cx, cz + 72) < 40 // hologram plaza
+        if (dmin < 20 || plaza || this.stations.some(s => Math.hypot(s.look.x - cx, s.look.z - cz) < 24)) {
+          this.lots.push({ x: bx, z: bz, dmin, y: near.y, plaza })
+          continue
+        }
+        const mega = rand() < 0.09
+        const h = mega ? rr(110, 230) : rr(14, 75) * (dmin < 40 ? rr(0.7, 1.6) : 1)
+        const w = rr(7.6, 11), d = rr(7.6, 11)
+        const seed = rand(), t = { x: cx, z: cz, dmin, near }
+        // towers step back as they rise
+        if (h > 34 && rand() < 0.62) {
+          const a = h * rr(0.45, 0.72), k1 = rr(0.72, 0.86), b = mega || rand() < 0.4 ? h * rr(0.82, 0.92) : h
+          keep.push({ ...t, w, d, h: a, y: 0, seed, step: true }, { ...t, w: w * k1, d: d * k1, h: b - a, y: a, seed, top: b === h })
+          if (b < h) keep.push({ ...t, w: w * k1 * 0.66, d: d * k1 * 0.66, h: h - b, y: b, seed: rand(), top: true })
+        } else keep.push({ ...t, w, d, h, y: 0, seed, top: true })
       }
     }
-    if (this.mobile) keep.splice(0, keep.length, ...keep.filter((_, i) => i % 3 !== 0))
-    this.mapData = keep
+    if (this.mobile) keep.splice(0, keep.length, ...keep.filter(b => b.dmin < 95))
+    this.mapData = keep.filter(b => b.y === 0)
+    for (const b of keep) this.dress(b)
 
+    // low shops tucked under the flight path
+    for (const l of this.lots) {
+      if (l.plaza || this.stations.some(s => Math.hypot(s.look.x - l.x, s.look.z - l.z) < 14) || rand() > 0.5) continue
+      const b = { x: l.x, z: l.z, w: rr(7, 11), d: rr(7, 11), h: Math.min(rr(4.2, 9), l.y * 0.42), y: 0, seed: 0.14 + rand() * 0.86, dmin: l.dmin, near: l, top: true, low: true }
+      l.built = true
+      keep.push(b); this.dress(b)
+    }
+
+    // the route runs towards -z: drawing near blocks first lets the depth test skip hidden facades
+    keep.sort((a, b) => b.z - a.z)
     const geo = new THREE.BoxGeometry(1, 1, 1)
     geo.translate(0, 0.5, 0)
-    const seeds = new Float32Array(keep.length)
-    keep.forEach((b, i) => (seeds[i] = b.seed))
-    geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1))
-
-    const mat = new THREE.ShaderMaterial({
-      uniforms: this.uniforms,
-      vertexShader: /* glsl */ `
-        attribute float aSeed;
-        varying vec3 vW; varying vec3 vN; varying vec3 vL; varying float vSeed;
-        void main(){
-          vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
-          vW = w.xyz; vN = normal; vL = position; vSeed = aSeed;
-          gl_Position = projectionMatrix * viewMatrix * w;
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        varying vec3 vW; varying vec3 vN; varying vec3 vL; varying float vSeed;
-        ${GLSL_HASH}
-        ${FOG}
-        vec3 neon(float s){
-          s = fract(s * 7.13);
-          if (s < 0.2) return vec3(0.02, 0.85, 0.91);
-          if (s < 0.4) return vec3(1.0, 0.16, 0.43);
-          if (s < 0.6) return vec3(1.0, 0.69, 0.0);
-          if (s < 0.8) return vec3(0.62, 0.42, 1.0);
-          return vec3(0.22, 1.0, 0.62);
-        }
-        void main(){
-          vec3 n = normalize(vN);
-          bool side = abs(n.y) < 0.5;
-          bool xFace = abs(n.x) > 0.5;
-          float u = xFace ? vW.z : vW.x;
-          float lu = (xFace ? vL.z : vL.x) + 0.5;
-          vec3 col = vec3(0.012, 0.018, 0.026) + vec3(0.02, 0.03, 0.045) * (n.y > 0.5 ? 1.0 : 0.0);
-          if (side) {
-            vec2 g = vec2(u / 1.15, vW.y / 1.6);
-            vec2 cell = floor(g); vec2 f = fract(g);
-            float win = step(0.25, f.x) * step(f.x, 0.75) * step(0.32, f.y) * step(f.y, 0.72);
-            float r = h1(cell + vSeed * 91.0 + (xFace ? 17.0 : 0.0));
-            float dens = 0.62 + 0.25 * h1(vec2(vSeed, 3.0));
-            float lit = step(dens, r) * win;
-            lit *= 1.0 - 0.85 * step(0.992, h1(cell + floor(uTime * 2.0 + vSeed * 9.0)));
-            vec3 wc = mix(vec3(1.0, 0.52, 0.16), vec3(0.55, 0.9, 1.0), step(0.55, h1(cell * 1.7 + vSeed)));
-            wc = mix(wc, vec3(1.0, 0.25, 0.55), step(0.95, h1(cell * 3.1 + vSeed)));
-            col += wc * lit * (0.3 + 0.55 * h1(cell + 2.0));
-            // neon edge strips
-            if (vSeed > 0.78) {
-              float e = smoothstep(0.035, 0.0, min(lu, 1.0 - lu));
-              col += neon(vSeed) * e * 2.2;
-            }
-            // giant holo ad panels
-            if (vSeed < 0.09) {
-              float yb = vL.y;
-              float panel = step(0.15, lu) * step(lu, 0.85) * step(0.55, yb) * step(yb, 0.8);
-              float stripes = 0.55 + 0.45 * sin(vW.y * 2.0 - uTime * 3.0 + vSeed * 40.0);
-              float pulse = 0.6 + 0.4 * sin(uTime * 1.3 + vSeed * 60.0);
-              col = mix(col, neon(vSeed * 3.3) * (1.4 * stripes * pulse), panel * 0.95);
-            }
-          } else {
-            // rooftop rim
-            float e = smoothstep(0.03, 0.0, min(min(vL.x + 0.5, 0.5 - vL.x), min(vL.z + 0.5, 0.5 - vL.z)));
-            col += (vSeed > 0.6 ? neon(vSeed) * 1.4 : vec3(0.9, 0.1, 0.1) * step(0.5, sin(uTime * 3.0 + vSeed * 20.0))) * e;
-          }
-          col = applyFog(col, vW);
-          gl_FragColor = vec4(col, 1.0);
-        }`,
-    })
-    const mesh = new THREE.InstancedMesh(geo, mat, keep.length)
+    geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(Float32Array.from(keep, b => b.seed), 1))
+    geo.setAttribute('aBase', new THREE.InstancedBufferAttribute(Float32Array.from(keep, b => b.y), 1))
+    const mesh = new THREE.InstancedMesh(geo, facadeMaterial(this.uniforms, adAtlas(), !this.mobile), keep.length)
     const m = new THREE.Matrix4()
     keep.forEach((b, i) => {
       m.makeScale(b.w, b.h, b.d)
-      m.setPosition(b.x, 0, b.z)
+      m.setPosition(b.x, b.y, b.z)
       mesh.setMatrixAt(i, m)
     })
     mesh.frustumCulled = false
     this.scene.add(mesh)
+    this.towers = keep
   }
 
-  buildGround() {
-    const zc = this.stations.at(-1).pos.z / 2
-    const geo = new THREE.PlaneGeometry(700, 1600)
-    geo.rotateX(-Math.PI / 2)
-    const mat = new THREE.ShaderMaterial({
-      uniforms: this.uniforms,
-      vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: /* glsl */ `
-        uniform float uTime; varying vec3 vW;
-        ${GLSL_HASH}
-        ${FOG}
-        void main(){
-          vec2 g = vW.xz / 13.0;
-          vec2 f = abs(fract(g) - 0.5);
-          float street = smoothstep(0.06, 0.0, min(f.x, f.y) - 0.0);
-          // moving traffic dashes along the streets
-          float dz = step(0.6, fract(vW.z * 0.08 + uTime * 0.9 + floor(g.x) * 0.37)) * smoothstep(0.03, 0.0, f.x);
-          float dx = step(0.6, fract(vW.x * 0.08 - uTime * 0.7 + floor(g.y) * 0.51)) * smoothstep(0.03, 0.0, f.y);
-          vec3 col = vec3(0.01, 0.012, 0.016);
-          col += vec3(1.0, 0.45, 0.12) * street * 0.25;
-          col += vec3(1.0, 0.2, 0.1) * dz * 1.2 + vec3(0.9, 0.95, 1.0) * dx * 0.9;
-          // wet puddle sheen
-          col += vec3(0.03, 0.07, 0.09) * h1(floor(vW.xz * 0.5));
-          gl_FragColor = vec4(applyFog(col, vW), 1.0);
-        }`,
+  // rooftop plant, antennas, facade clutter
+  dress(b) {
+    const B = this.batch, top = b.y + b.h, hw = b.w / 2, hd = b.d / 2
+    if (b.dmin > (this.mobile ? 60 : 130)) return
+    const metal = ['#2a3138', '#343a40', '#3b352e', '#20272d']
+    const pick = a => a[Math.floor(rand() * a.length)]
+    if (b.step || b.top) { // cornice
+      const o = { c: '#2b3238' }
+      B.add('box', b.x, top + 0.1, b.z + hd, b.w + 0.5, 0.5, 0.35, o); B.add('box', b.x, top + 0.1, b.z - hd, b.w + 0.5, 0.5, 0.35, o)
+      B.add('box', b.x + hw, top + 0.1, b.z, 0.35, 0.5, b.d + 0.5, o); B.add('box', b.x - hw, top + 0.1, b.z, 0.35, 0.5, b.d + 0.5, o)
+    }
+    if (b.top) {
+      const pad = b.seed > 0.3 && b.seed < 0.4 && Math.min(b.w, b.d) > 8
+      const n = pad ? 2 : 3 + Math.floor(rand() * 4)
+      for (let i = 0; i < n; i++) {
+        const s = rr(0.8, 2.2), h = rr(0.6, 1.9), x = b.x + rr(-1, 1) * (hw - 1.4) * (pad ? 1 : 0.9), z = b.z + (pad ? (i ? 1 : -1) * (hd - 1) : rr(-1, 1) * (hd - 1.4))
+        B.add('box', x, top + h / 2, z, s, h, s * rr(0.6, 1.2), { c: pick(metal) })
+        if (rand() < 0.5) B.add('cyl', x, top + h + 0.12, z, s * 0.7, 0.24, s * 0.7, { c: '#14191d' })
+        if (rand() < 0.3) B.add('box', x, top + h * 0.6, z + s * 0.62, s * 0.5, 0.12, 0.05, { c: pick(NEON), em: 1.6 })
+      }
+      if (!pad && rand() < 0.28 && b.w > 6) { // water tank
+        const x = b.x + rr(-0.4, 0.4) * hw, z = b.z + rr(-0.4, 0.4) * hd
+        for (const [i, k] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.add('box', x + i * 0.6, top + 0.8, z + k * 0.6, 0.1, 1.6, 0.1, { c: '#241d18' })
+        B.add('cyl', x, top + 2.5, z, 1.9, 2, 1.9, { c: '#4a3627' }); B.add('cyl', x, top + 3.6, z, 1.5, 0.25, 1.5, { c: '#2b2019' })
+      }
+      if (b.h + b.y > 40 || rand() < 0.3) { // mast with a warning light
+        const h = Math.min(18, rr(4, 7) + (b.y + b.h) * 0.06), x = b.x + rr(-0.5, 0.5) * hw, z = b.z + rr(-0.5, 0.5) * hd
+        B.add('box', x, top + h / 2, z, 0.14, h, 0.14, { c: '#39424a' })
+        for (let i = 1; i < 4; i++) B.add('box', x, top + h * (0.45 + i * 0.14), z, 1.5 - i * 0.3, 0.06, 0.06, { c: '#39424a', ry: i })
+        B.add('box', x, top + h, z, 0.28, 0.28, 0.28, { c: '#ff1a1a', em: 6, blink: 0.1 + rand() })
+      }
+      if (!this.mobile && rand() < 0.35) { // satellite dish
+        const x = b.x + rr(-0.7, 0.7) * hw, z = b.z + hd * 0.7
+        B.add('box', x, top + 0.6, z, 0.1, 1.2, 0.1, { c: '#39424a' }); B.add('cyl', x, top + 1.3, z, 1.3, 0.12, 1.3, { c: '#737d86', rx: 1.0, ry: rr(-1, 1) })
+      }
+    }
+    if (this.mobile || b.dmin > 62 || b.low) return
+    // facade side facing the route gets the most clutter
+    const n = 5 + Math.floor(rand() * 7)
+    for (let i = 0; i < n; i++) {
+      const onX = rand() < 0.5, sx = Math.sign(b.near.x - b.x) || 1, y = b.y + rr(3.6, Math.min(b.h - 1, 70))
+      if (y > top - 1) continue
+      const x = onX ? b.x + sx * (hw + 0.28) : b.x + rr(-0.85, 0.85) * hw, z = onX ? b.z + rr(-0.85, 0.85) * hd : b.z + hd + 0.28
+      B.add('box', x, y, z, onX ? 0.55 : 0.95, 0.62, onX ? 0.95 : 0.55, { c: '#4a5157' }) // AC unit
+      B.add('box', x + (onX ? sx * 0.29 : 0), y, z + (onX ? 0 : 0.29), onX ? 0.02 : 0.6, 0.42, onX ? 0.6 : 0.02, { c: '#0c0f12' })
+    }
+    if (b.y === 0) {
+      const sx = Math.sign(b.near.x - b.x) || 1
+      for (let i = 0; i < 2; i++) { // riser pipes
+        const z = b.z + rr(-0.9, 0.9) * hd
+        B.add('cyl', b.x + sx * (hw + 0.16), b.h / 2, z, 0.2, b.h, 0.2, { c: '#3a322a' })
+        for (let y = 5; y < b.h; y += 7) B.add('cyl', b.x + sx * (hw + 0.16), y, z, 0.32, 0.18, 0.32, { c: '#20262c' })
+      }
+      if (rand() < 0.3 && b.h > 18) for (let y = 5; y < Math.min(b.h - 3, 46); y += 3.2) { // fire escape
+        const x = b.x + sx * (hw + 0.65), z = b.z + hd * 0.3
+        B.add('box', x, y, z, 1.2, 0.1, 3.2, { c: '#4a535c' }); B.add('box', x + sx * 0.58, y + 0.55, z, 0.06, 0.06, 3.2, { c: '#66717b' }); B.add('box', x + sx * 0.58, y + 0.28, z, 0.04, 0.04, 3.2, { c: '#66717b' })
+        B.add('box', x, y + 1.6, z, 0.3, 0.05, 4.1, { c: '#3c454d', rx: (y / 3.2) % 2 < 1 ? 0.9 : -0.9 })
+      }
+    }
+  }
+
+  buildStreet() {
+    const zEnd = this.stations.at(-1).pos.z, B = this.batch
+    const near = (x, z, r) => this.pathSamples.some((p, i) => i % 6 === 0 && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r)
+    this.ground = buildGround(this.uniforms, { zc: zEnd / 2 - 80, len: -zEnd + 700, mirror: !this.mobile, width: 1024, height: 512 })
+    this.ground.layers.set(1)
+    this.scene.add(this.ground)
+
+    const posts = [], folk = []
+    for (let xi = -9; xi <= 9; xi++) for (let zi = 6; zi * SP > zEnd - 180; zi--) {
+      if (Math.hypot(xi * SP, zi * SP + 72) < 34) continue
+      if (near(xi * SP, zi * SP, this.mobile ? 40 : 75)) posts.push([xi * SP, zi * SP])
+    }
+    lampPosts(B, posts)
+    const step = this.mobile ? 2 : 1
+    this.lots.forEach((l, i) => {
+      if (l.plaza) return
+      if (!l.built && i % step === 0) market(B, l.x, l.z, rr, rand)
+      for (let k = 0; k < 4 / step; k++) folk.push([l.x + (rand() < 0.5 ? -1 : 1) * rr(5.4, 6.2), l.z + rr(-8, 8)])
     })
-    const mesh = new THREE.Mesh(geo, mat)
-    mesh.position.set(0, 0, zc)
-    this.scene.add(mesh)
+    for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, r = rr(30, 37); folk.push([Math.cos(a) * r, -72 + Math.sin(a) * r]) } // onlookers around the hologram
+    this.scene.add(crowd(this.uniforms, folk, rr, rand))
+
+    const vents = []
+    for (let i = 0; i < (this.mobile ? 10 : 34); i++) {
+      const p = this.curve.getPointAt(rand())
+      vents.push({ x: (Math.round(p.x / SP + rr(-1.5, 1.5)) + 0.5) * SP, y: 0, z: p.z + rr(-30, 30), w: rr(5, 9), h: rr(9, 20), k: 1, seed: rand() })
+    }
+    if (!this.mobile) for (let i = 0; i < 20; i++) { // slow haze banks between the towers
+      const p = this.curve.getPointAt(rand())
+      vents.push({ x: p.x + (rand() < 0.5 ? -1 : 1) * rr(26, 70), y: rr(0, 10), z: p.z + rr(-40, 40), w: rr(50, 90), h: rr(20, 38), k: 0.12, seed: rand() })
+    }
+    const st = steam(this.uniforms, vents); st.layers.set(1)
+    this.scene.add(st)
   }
 
   buildRain() {
@@ -278,31 +292,27 @@ export class World {
       fragmentShader: `varying float vA; void main(){ gl_FragColor = vec4(vec3(0.55,0.75,0.9) * vA * 0.55, 1.0); }`,
     })
     const rain = new THREE.LineSegments(geo, mat)
-    rain.frustumCulled = false
+    rain.frustumCulled = false; rain.layers.set(1); rain.renderOrder = 6
     this.scene.add(rain)
   }
 
   buildTraffic() {
-    const n = this.mobile ? 70 : 180
-    const geo = new THREE.BoxGeometry(0.9, 0.45, 2.6)
-    const mat = new THREE.MeshBasicMaterial({ toneMapped: false })
-    const mesh = new THREE.InstancedMesh(geo, mat, n)
+    const n = this.mobile ? 60 : 170
     const zEnd = this.stations.at(-1).pos.z - 200
-    this.cars = Array.from({ length: n }, (_, i) => {
-      const dir = rand() < 0.5 ? 1 : -1
-      const lane = {
-        x: rr(-180, 180), y: rr(22, 95), z: rr(zEnd, 100), dir,
-        v: rr(25, 70) * dir, axis: rand() < 0.25 ? 'x' : 'z',
+    const tints = []
+    this.cars = Array.from({ length: n }, () => {
+      const dir = rand() < 0.5 ? 1 : -1, axis = rand() < 0.25 ? 'x' : 'z'
+      const lane = (Math.round(rr(-11, 11)) + 0.5) * SP + dir * 1.6 // fly above the streets, not through towers
+      tints.push(new THREE.Color(NEON[Math.floor(rand() * NEON.length)]))
+      return {
+        x: axis === 'z' ? lane : rr(-180, 180), z: axis === 'z' ? rr(zEnd, 100) : (Math.round(rr(zEnd, 60) / SP) + 0.5) * SP + dir * 1.6,
+        y: rr(12, 92), dir, v: rr(18, 52) * dir, axis, s: rr(0.85, 1.25),
       }
-      const c = new THREE.Color(dir > 0 ? '#ff2338' : '#fff4dc').multiplyScalar(dir > 0 ? 3 : 2.2)
-      if (rand() < 0.15) c.set('#05d9e8').multiplyScalar(3)
-      mesh.setColorAt(i, c)
-      return lane
     })
-    mesh.frustumCulled = false
+    const { mesh, beam } = spinners(this.uniforms, n, tints)
     this.traffic = mesh
     this.trafficZ = [zEnd, 100]
-    this.scene.add(mesh)
+    this.scene.add(mesh, beam)
   }
 
   buildSearchlights() {
@@ -313,7 +323,7 @@ export class World {
       uniforms: { uColor: { value: new THREE.Color('#ffd7a0') } },
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       vertexShader: `varying float vY; varying vec3 vN; varying vec3 vV; void main(){ vY = position.y / 220.0; vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
-      fragmentShader: `uniform vec3 uColor; varying float vY; varying vec3 vN; varying vec3 vV; void main(){ float edge = pow(1.0 - abs(dot(vN, vV)), 2.0); float a = (1.0 - vY) * 0.09 * (0.3 + edge); gl_FragColor = vec4(uColor * a, 1.0); }`,
+      fragmentShader: `uniform vec3 uColor; varying float vY; varying vec3 vN; varying vec3 vV; void main(){ float core = pow(abs(dot(normalize(vN), normalize(vV))), 2.5); float a = pow(max(0.0, 1.0 - vY), 1.6) * 0.075 * core; gl_FragColor = vec4(uColor * a, 1.0); }`,
     })
     this.lights = []
     const zEnd = this.stations.at(-1).pos.z
@@ -329,8 +339,10 @@ export class World {
   /* ---------- neon signage ---------- */
   signTexture(text, sub, color, w = 1024, h = 400) {
     const c = document.createElement('canvas')
-    c.width = w; c.height = h
+    const k = this.mobile ? 1 : 2
+    c.width = w * k; c.height = h * k
     const g = c.getContext('2d')
+    g.scale(k, k)
     g.clearRect(0, 0, w, h)
     g.strokeStyle = color; g.lineWidth = 6; g.shadowColor = color; g.shadowBlur = 24
     g.strokeRect(14, 14, w - 28, h - 28)
@@ -349,7 +361,7 @@ export class World {
     g.fillText(sub, w / 2, h * 0.8)
     const t = new THREE.CanvasTexture(c)
     t.colorSpace = THREE.SRGBColorSpace
-    t.anisotropy = 4
+    t.anisotropy = 8
     return t
   }
 
@@ -399,30 +411,61 @@ export class World {
       back.position.copy(mesh.position)
       back.quaternion.copy(mesh.quaternion)
       back.translateZ(-0.3)
-      // support pylon
-      const pylon = new THREE.Mesh(new THREE.BoxGeometry(1.2, s.look.y, 1.2), new THREE.MeshBasicMaterial({ color: '#05080b' }))
-      pylon.position.set(s.look.x, s.look.y / 2 - 6, s.look.z)
-      this.scene.add(back, mesh, pylon)
-      this.signs.push({ mesh, mat, base: 1.6, seed: rand() * 100, station: s })
+      this.scene.add(back, mesh)
+      this.billboard(s, mesh.quaternion)
+      this.signs.push({ mesh, mat, base: 1.6, seed: rand() * 100, station: s, first: s === this.stations[1] })
     })
-    // decorative vertical Cyrillic signs along the route
+    // vertical Cyrillic signs bolted to the corners of towers along the route
     const cache = {}
-    for (let i = 0; i < (this.mobile ? 24 : 54); i++) {
+    const hosts = this.towers.filter(b => b.y === 0 && b.h > 15 && b.dmin < 46 && !b.low)
+    for (let i = 0; i < (this.mobile ? 26 : 64) && hosts.length; i++) {
+      const b = hosts.splice(Math.floor(rand() * hosts.length), 1)[0]
       const word = CYR_WORDS[i % CYR_WORDS.length]
       const color = NEON[i % NEON.length]
       const key = word + color
       cache[key] ||= this.verticalTexture(word, color)
       const { t, aspect } = cache[key]
-      const hgt = rr(9, 16)
-      const mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide })
+      const hgt = Math.min(rr(8, 14), b.h * 0.6), wid = hgt * aspect
+      const mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
       mat.color.setScalar(1.3)
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(hgt * aspect, hgt), mat)
-      const p = this.curve.getPointAt(rand())
-      const side = rand() < 0.5 ? -1 : 1
-      mesh.position.set(p.x + side * rr(20, 34), rr(8, p.y + 30), p.z + rr(-30, 30))
-      mesh.rotation.y = side * Math.PI / 2 + rr(-0.4, 0.4)
-      this.scene.add(mesh)
-      this.signs.push({ mesh, mat, base: 1.3, seed: rand() * 100 })
+      const sx = Math.sign(b.near.x - b.x) || 1
+      const x = b.x + sx * (b.w / 2 + wid / 2 + 0.5), y = rr(5 + hgt / 2, Math.max(6 + hgt / 2, Math.min(b.h - hgt / 2 - 1, b.near.y + 22))), z = b.z + b.d * rr(0.1, 0.42)
+      this.batch.add('box', x, y, z, wid + 0.25, hgt + 0.25, 0.4, { c: '#11161b' })
+      for (const q of [-0.36, 0.36]) this.batch.add('box', x - sx * (wid / 2 + 0.3), y + q * hgt, z, 0.8, 0.14, 0.14, { c: '#39424a' })
+      for (const f of [1, -1]) {
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wid, hgt), mat)
+        mesh.position.set(x, y, z + f * 0.22); if (f < 0) mesh.rotation.y = Math.PI
+        this.scene.add(mesh)
+      }
+      this.signs.push({ mat, base: 1.3, seed: rand() * 100 })
+    }
+  }
+
+  // steel around a stop's sign: casing, catwalk, floodlights, lattice legs
+  billboard(s, q) {
+    const B = this.batch, c = s.look
+    const at = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(q).add(c)
+    const put = (kind, x, y, z, sx, sy, sz, o) => { const p = at(x, y, z); B.add(kind, p.x, p.y, p.z, sx, sy, sz, { ...o, q }) }
+    put('box', 0, 0, -1.2, 36.4, 15.4, 1.6, { c: '#1a2026' })
+    for (const y of [-7.75, 7.75]) put('box', 0, y, -0.5, 37, 0.5, 2.2, { c: '#3a434b' })
+    for (const x of [-18.3, 18.3]) put('box', x, 0, -0.5, 0.5, 16, 2.2, { c: '#3a434b' })
+    for (const y of [-7.45, 7.45]) put('box', 0, y, 0.5, 35.6, 0.1, 0.1, { c: s.color, em: 1.8 })
+    put('box', 0, -9, 1.1, 36, 0.14, 2, { c: '#2a3138' }) // catwalk
+    for (const y of [-8.3, -7.9]) put('box', 0, y, 2.05, 36, 0.06, 0.06, { c: '#56606a' })
+    for (let x = -18; x <= 18; x += 3) put('box', x, -8.45, 2.05, 0.07, 1.1, 0.07, { c: '#56606a' })
+    for (let x = -15; x <= 15; x += 6) { // floodlights on arms
+      put('box', x, 8.5, 1.3, 0.12, 0.12, 3, { c: '#39424a' }); put('box', x, 8.35, 2.9, 1.0, 0.24, 0.5, { c: '#14191d' }); put('box', x, 8.2, 2.9, 0.8, 0.06, 0.36, { c: '#ffe8c4', em: 4 })
+    }
+    for (const x of [-16.8, 16.8]) put('box', x, 8.6, -1.2, 0.3, 0.3, 0.3, { c: '#ff1a1a', em: 5, blink: 0.3 + rand() })
+    // legs: two lattice towers down to the street
+    const yb = -c.y
+    for (const x of [-9, 9]) {
+      const k = [[-1.1, -2.6], [1.1, -2.6], [1.1, -0.6], [-1.1, -0.6]].map(([a, b]) => [x + a, b])
+      k.forEach(([a, b]) => B.bar(at(a, yb, b), at(a, -7.6, b), 0.26, { c: '#333c44' }))
+      for (let y = yb; y < -8; y += 3.4) {
+        const y1 = Math.min(y + 3.4, -7.6)
+        k.forEach(([a, b], i) => { const [a2, b2] = k[(i + 1) % 4]; B.bar(at(a, y, b), at(a2, y1, b2), 0.1, { c: '#46505a' }); B.bar(at(a, y1, b), at(a2, y1, b2), 0.12, { c: '#46505a' }) })
+      }
     }
   }
 
@@ -433,9 +476,14 @@ export class World {
     const c = document.createElement('canvas'); c.width = c.height = S
     const g = c.getContext('2d'); g.drawImage(img, 0, 0)
     const data = g.getImageData(0, 0, S, S).data
-    const step = S / (this.mobile ? 120 : 160)
+    const step = S / (this.mobile ? 130 : 230)
     const height = 46
     const k = height / S
+    // rough depth: a head ellipsoid on top of a torso ellipsoid
+    const relief = (u, v) => {
+      const hx = (u - 0.48) / 0.16, hy = (v - 0.22) / 0.2, tx = (u - 0.5) / 0.52, ty = (v - 0.78) / 0.46
+      return Math.sqrt(Math.max(0, 1 - hx * hx - hy * hy)) * 6 + Math.sqrt(Math.max(0, 1 - tx * tx - ty * ty)) * 5
+    }
     const pos = [], col = [], start = [], seed = []
     for (let y = 0; y < S; y += step) {
       for (let x = 0; x < S; x += step) {
@@ -445,12 +493,7 @@ export class World {
         if ((dx / 0.49) ** 4 + (dy / 0.49) ** 4 > 1) continue // rounded-square frame
         const lum = (0.299 * R + 0.587 * G + 0.114 * B) / 255
         if (lum < 0.1) continue // masked edge and the deepest shadows
-        // rough depth: a head ellipsoid on top of a torso ellipsoid
-        const hx = (x / S - 0.47) / 0.16, hy = (y / S - 0.24) / 0.2
-        const tx = (x / S - 0.5) / 0.48, ty = (y / S - 0.75) / 0.4
-        const head = Math.sqrt(Math.max(0, 1 - hx * hx - hy * hy))
-        const torso = Math.sqrt(Math.max(0, 1 - tx * tx - ty * ty))
-        pos.push((x - S / 2) * k, (S - y) * k, head * 8 + torso * 5 + (lum - 0.5) * 2 + rr(-0.15, 0.15))
+        pos.push((x - S / 2) * k, (S - y) * k, relief(x / S, y / S) + (lum - 0.5) * 1.2 + rr(-0.12, 0.12))
         col.push(R / 255, G / 255, B / 255)
         const a = rr(0, Math.PI * 2), rad = rr(30, 120)
         start.push(Math.cos(a) * rad, rr(-30, 110), Math.sin(a) * rad)
@@ -465,7 +508,7 @@ export class World {
     this.holoU = {
       uTime: this.uniforms.uTime,
       uAssemble: { value: 0 },
-      uSize: { value: this.mobile ? 0.7 : 0.6 },
+      uSize: { value: this.mobile ? 0.56 : 0.32 },
       uGlitch: { value: 0 },
       uMouse: { value: new THREE.Vector2(999, 999) },
       uPix: { value: this.renderer.getPixelRatio() },
@@ -501,14 +544,13 @@ export class World {
           vec2 c = gl_PointCoord - 0.5; float r = length(c);
           if (r > 0.5) discard;
           float a = smoothstep(0.5, 0.05, r);
-          // the curtain behind him stays a faint glow, the person reads bright
-          a *= 0.22 + 0.78 * smoothstep(0.32, 0.58, dot(vColor, vec3(0.299, 0.587, 0.114)));
+          a *= 0.25 + 0.75 * smoothstep(0.12, 0.45, dot(vColor, vec3(0.299, 0.587, 0.114)));
           float lum = dot(vColor, vec3(0.299, 0.587, 0.114));
-          float l = pow(lum, 1.35);
+          float l = pow(max(lum, 0.0), 1.35);
           float t = l / (0.35 + l); // soft highlight roll-off so the white shirt doesn't swallow the face
           vec3 holo = vec3(0.2, 0.9, 1.0) * (0.05 + t * 2.2);
           vec3 col = mix(vColor * (0.15 + t * 1.8), holo, 0.55);
-          col += vec3(1.0, 0.16, 0.45) * pow(1.0 - lum, 4.0) * 0.25;
+          col += vec3(1.0, 0.16, 0.45) * pow(max(0.0, 1.0 - lum), 4.0) * 0.25;
           float scan = 0.65 + 0.35 * step(0.45, fract(vY * 1.3 - uTime * 1.6));
           float sweep = smoothstep(2.0, 0.0, abs(vY - mod(uTime * 14.0, 80.0) + 15.0));
           float flick = 0.88 + 0.12 * sin(uTime * 37.0) * sin(uTime * 13.0);
@@ -524,10 +566,14 @@ export class World {
     this.holo = holo
 
     const tex = new THREE.Texture(img); tex.needsUpdate = true; tex.colorSpace = THREE.SRGBColorSpace
+    // the photo sheet follows the same relief as the dots, so the face does not double up
+    const reliefPlane = new THREE.PlaneGeometry(S * k, S * k, 90, 90), rp = reliefPlane.attributes.position, ru = reliefPlane.attributes.uv
+    for (let i = 0; i < rp.count; i++) rp.setZ(i, relief(ru.getX(i), 1 - ru.getY(i)))
     const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(S * k, S * k),
+      reliefPlane,
       new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false, // premultiplied: glows, and dims the city behind him so the face reads
+        blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
         uniforms: { uMap: { value: tex }, uTime: this.uniforms.uTime, uAssemble: this.holoU.uAssemble, uGlitch: this.holoU.uGlitch },
         vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
         fragmentShader: /* glsl */ `
@@ -544,12 +590,14 @@ export class World {
             float tl = lum / (0.4 + lum) * 1.4;
             vec3 col = vec3(r * 0.5, tl * 0.95, tl * 1.1) * vec3(0.55, 1.0, 1.15);
             float scan = 0.55 + 0.45 * sin(vUv.y * 420.0 - uTime * 6.0);
-            float a = circle * smoothstep(0.3, 0.62, lum) * smoothstep(1.2, 2.0, uAssemble);
-            gl_FragColor = vec4(col * scan * a * 0.55, 1.0);
+            float a = circle * smoothstep(0.08, 0.4, lum) * smoothstep(1.2, 2.0, uAssemble);
+            float body = circle * smoothstep(0.04, 0.14, lum) * smoothstep(1.2, 2.0, uAssemble);
+            gl_FragColor = vec4(col * scan * a * 0.6, body * 0.72);
           }`,
       }),
     )
-    plane.position.set(0, 2 + S * k / 2, 2.5)
+    plane.position.set(0, 2 + S * k / 2, 0.1)
+    plane.renderOrder = 1; pts.renderOrder = 2
     holo.add(plane)
 
     // projector base: rings + light column
@@ -567,7 +615,7 @@ export class World {
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
         uniforms: { uTime: this.uniforms.uTime },
         vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-        fragmentShader: `uniform float uTime; varying vec2 vUv; void main(){ float a = pow(1.0 - vUv.y, 2.5) * 0.18; a *= 0.7 + 0.3 * sin(vUv.x * 60.0 + uTime * 2.0); gl_FragColor = vec4(vec3(0.1,0.8,1.0) * a, 1.0); }`,
+        fragmentShader: `uniform float uTime; varying vec2 vUv; void main(){ float a = pow(max(0.0, 1.0 - vUv.y), 2.5) * 0.18; a *= 0.7 + 0.3 * sin(vUv.x * 60.0 + uTime * 2.0); gl_FragColor = vec4(vec3(0.1,0.8,1.0) * a, 1.0); }`,
       }),
     )
     beam.position.y = 30
@@ -576,11 +624,12 @@ export class World {
   }
 
   buildPost() {
-    const composer = new EffectComposer(this.renderer, { frameBufferType: THREE.HalfFloatType })
+    const composer = new EffectComposer(this.renderer, { frameBufferType: THREE.HalfFloatType, multisampling: this.mobile || this.renderer.getPixelRatio() >= 1.5 ? 0 : 4 })
+    this.quality = 0; this.slow = { n: 0, sum: 0 }
     composer.addPass(new RenderPass(this.scene, this.camera))
     this.bloom = new BloomEffect({ intensity: 1.15, luminanceThreshold: 0.22, luminanceSmoothing: 0.3, mipmapBlur: true, radius: 0.68 })
     const noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY })
-    noise.blendMode.opacity.value = 0.22
+    noise.blendMode.opacity.value = 0.14
     const vig = new VignetteEffect({ darkness: 0.62, offset: 0.28 })
     const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX })
     composer.addPass(new EffectPass(this.camera, this.bloom, tone, noise, vig))
@@ -604,6 +653,31 @@ export class World {
     this.narrow = w < 820
   }
 
+  // too slow for this machine? trade detail for smoothness, one step at a time
+  adapt(raw) {
+    if (!this.started || this.freeze || document.hidden || raw > 0.6 || this.quality >= 4) return
+    const s = this.slow
+    s.sum += raw; s.n++
+    if (s.n < 45) return
+    const avg = s.sum / s.n; s.n = s.sum = 0
+    if (avg < 1 / 38) { s.bad = 0; return }
+    if ((s.bad = (s.bad || 0) + 1) < 2) return
+    s.bad = 0
+    this.quality++
+    const pr = this.renderer.getPixelRatio()
+    if (this.quality === 1) { if (this.composer.multisampling) this.composer.multisampling = 0; else this.setRatio(Math.max(0.9, pr * 0.85)) }
+    if (this.quality === 2) this.setRatio(Math.max(0.9, pr * 0.8))
+    if (this.quality === 3) this.setMirror(false)
+    if (this.quality === 4) this.setRatio(Math.max(0.75, pr * 0.8))
+  }
+  setRatio(pr) { this.renderer.setPixelRatio(pr); if (this.holoU) this.holoU.uPix.value = pr; this.resize() }
+  setMirror(on) {
+    if (!this.ground.getRenderTarget) return
+    this.mirrorPass ||= this.ground.onBeforeRender
+    this.ground.onBeforeRender = on ? this.mirrorPass : () => {}
+    this.ground.material.uniforms.uMirror.value = on ? 1 : 0
+  }
+
   fogFor(f) {
     const pal = this.stations.map(s => new THREE.Color(s.color))
     const i = Math.floor(f), t = f - i
@@ -613,7 +687,7 @@ export class World {
 
   loop() {
     this.raf = requestAnimationFrame(this.loop)
-    const dt = Math.min(this.clock.getDelta(), 0.05)
+    const raw = this.clock.getDelta(), dt = Math.min(raw, 0.05)
     const t = this.clock.elapsedTime
     this.uniforms.uTime.value = t
     const N = this.stations.length
@@ -639,6 +713,7 @@ export class World {
     const lateral = (ahead.x - pos.x) * 0.012
     this.camera.rotateZ(-lateral * Math.min(1, Math.abs(speed)) * 2 - this.pointerS.x * 0.03)
     this.uniforms.uCam.value.copy(this.camera.position)
+    this.sky.position.copy(this.camera.position)
 
     // shift the frame so the scene sits beside the text panel
     const shiftOf = s => s.sideSign * (s.wide ? 0.27 : 0.2)
@@ -674,26 +749,30 @@ export class World {
       }
     }
 
+    updateLandmarks(this.landmarks, f, t, this.reduced)
+
     // neon flicker
     for (const s of this.signs) {
       const fl = Math.sin(t * 2 + s.seed) > 0.985 || (Math.sin(t * 31 + s.seed * 7) > 0.97 && Math.sin(t * 0.7 + s.seed) > 0.6)
-      s.mat.color.setScalar(fl && !this.reduced ? s.base * 0.25 : s.base)
+      // the first billboard stays dark until the camera leaves the hologram in front of it
+      const vis = s.first ? Math.max(0, Math.min(1, (f - 0.2) * 3)) : 1
+      s.mat.color.setScalar((fl && !this.reduced ? s.base * 0.25 : s.base) * vis)
     }
     // traffic
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3()
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0)
     const [z0, z1] = this.trafficZ
     this.cars.forEach((c, k) => {
       if (c.axis === 'z') {
         c.z += c.v * dt
         if (c.z > z1) c.z = z0; if (c.z < z0) c.z = z1
-        q.identity()
+        q.setFromAxisAngle(up, c.dir > 0 ? 0 : Math.PI)
       } else {
         c.x += c.v * dt
         if (c.x > 200) c.x = -200; if (c.x < -200) c.x = 200
-        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)
+        q.setFromAxisAngle(up, c.dir * Math.PI / 2)
       }
       p.set(c.x, c.y + Math.sin(t + k) * 0.4, c.z)
-      m.compose(p, q, sc)
+      m.compose(p, q, sc.setScalar(c.s))
       this.traffic.setMatrixAt(k, m)
     })
     this.traffic.instanceMatrix.needsUpdate = true
@@ -705,6 +784,7 @@ export class World {
     this.ca.offset.set(0.0007 + Math.min(0.004, Math.abs(speed) * 0.002), 0.0005)
 
     this.composer.render(dt)
+    this.adapt(raw)
     this.onFrame?.({ f, pos: this.camera.position, speed })
   }
 
